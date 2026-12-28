@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>PatternDeck</title>
+  <meta name="description" content="영어 회화 필수 패턴 암기장">
+  <meta name="theme-color" content="#0F172A">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="PatternDeck">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    // 첫 화면이 그려지기 전에 테마를 적용해 깜빡임을 막는다.
+    try {
+      var saved = JSON.parse(localStorage.getItem('patterndeck_v1'));
+      if (saved && saved.settings && saved.settings.theme === 'light') {
+        document.documentElement.dataset.theme = 'light';
+      }
+    } catch (e) { /* 저장소를 못 읽으면 기본(다크) 유지 */ }
+  </script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <div class="app">
+    <header class="app-header">
+      <h1>Pattern<span>Deck</span></h1>
+      <div class="streak-badge" id="streak-badge" title="연속 학습일">🔥 <b id="streak-count">0</b>일</div>
+    </header>
+
+    <noscript><p class="notice">JavaScript를 켜야 사용할 수 있어요.</p></noscript>
+    <p class="notice" id="load-notice">불러오는 중… 화면이 그대로라면 파일을 직접 열지 말고 <code>python -m http.server 8080</code> 으로 실행해 주세요.</p>
+
+    <main>
+      <!-- 학습 -->
+      <section class="view" id="view-home" aria-label="학습">
+        <div class="progress">
+          <div class="progress-label">
+            <span>오늘 진행률</span>
+            <span id="progress-text">0 / 0</span>
+          </div>
+          <div class="progress-track" role="progressbar" id="progress-bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="progress-fill" id="progress-fill"></div>
+          </div>
+        </div>
+        <div id="study-area"></div>
+      </section>
+
+      <!-- 패턴 사전 -->
+      <section class="view" id="view-library" aria-label="패턴 사전" hidden>
+        <div class="toolbar">
+          <input type="search" id="search-input" placeholder="영어·한글로 검색" aria-label="패턴 검색" autocomplete="off">
+          <div class="filter-row">
+            <select id="filter-status" aria-label="상태 필터">
+              <option value="all">전체 상태</option>
+              <option value="new">새 패턴</option>
+              <option value="learning">학습 중</option>
+              <option value="mastered">마스터</option>
+            </select>
+            <select id="filter-category" aria-label="카테고리 필터">
+              <option value="all">전체 카테고리</option>
+            </select>
+          </div>
+          <button type="button" class="btn btn-primary btn-block" id="add-pattern-btn">+ 내 패턴 추가</button>
+          <p class="muted small" id="library-count"></p>
+        </div>
+        <div id="library-list" class="library-list"></div>
+      </section>
+
+      <!-- 기록·설정 -->
+      <section class="view" id="view-stats" aria-label="기록·설정" hidden>
+        <div class="stat-grid">
+          <div class="stat"><b id="stat-mastered">0</b><span>마스터</span></div>
+          <div class="stat"><b id="stat-streak">0</b><span>연속일</span></div>
+          <div class="stat"><b id="stat-longest">0</b><span>최장일</span></div>
+        </div>
+
+        <div class="panel">
+          <h2>최근 10주 잔디</h2>
+          <div class="grass" id="grass" role="img" aria-label="최근 70일 학습 기록"></div>
+          <div class="legend">
+            <span><i class="cell level-0"></i>없음</span>
+            <span><i class="cell level-1"></i>1장 이상</span>
+            <span><i class="cell level-2"></i>목표 100%</span>
+          </div>
+          <p class="muted small" id="grass-detail">칸을 누르면 그날 기록이 보여요.</p>
+        </div>
+
+        <div class="panel">
+          <h2>설정</h2>
+          <label class="setting">
+            <span>하루 새 패턴 수</span>
+            <select id="setting-daily-new">
+              <option value="1">1개</option>
+              <option value="2">2개</option>
+              <option value="3">3개</option>
+              <option value="4">4개</option>
+              <option value="5">5개</option>
+            </select>
+          </label>
+          <label class="setting">
+            <span>화면 테마</span>
+            <select id="setting-theme">
+              <option value="dark">다크</option>
+              <option value="light">라이트</option>
+            </select>
+          </label>
+          <label class="setting">
+            <span>음성 속도</span>
+            <select id="setting-rate">
+              <option value="0.8">0.8x (천천히)</option>
+              <option value="1">1.0x (보통)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="panel">
+          <h2>백업 · 복원</h2>
+          <p class="muted small">기록은 이 브라우저에만 저장돼요. 가끔 백업 파일을 받아 두세요.</p>
+          <div class="button-stack">
+            <button type="button" class="btn" id="backup-btn">⬇ JSON 백업 받기</button>
+            <button type="button" class="btn" id="restore-btn">⬆ JSON 복원하기</button>
+            <input type="file" id="restore-input" accept=".json,application/json" hidden>
+            <button type="button" class="btn btn-danger" id="reset-btn">학습 기록 초기화</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <nav class="tabbar" aria-label="주 메뉴">
+      <button type="button" class="tab active" data-view="home" aria-current="page"><span aria-hidden="true">📚</span>학습</button>
+      <button type="button" class="tab" data-view="library"><span aria-hidden="true">🔎</span>패턴 사전</button>
+      <button type="button" class="tab" data-view="stats"><span aria-hidden="true">🌱</span>기록·설정</button>
+    </nav>
+  </div>
+
+  <!-- 커스텀 패턴 추가/수정 -->
+  <dialog id="pattern-dialog">
+    <form id="pattern-form" novalidate>
+      <h2 id="pattern-dialog-title">내 패턴 추가</h2>
+      <label>카테고리<select name="category" id="form-category"></select></label>
+      <label>영어 패턴 *<input name="pattern" maxlength="120" required placeholder="I'm into ~" autocomplete="off"></label>
+      <label>한국어 뜻 *<input name="meaning" maxlength="120" required placeholder="~에 빠져 있어" autocomplete="off"></label>
+      <label>뉘앙스 팁<input name="tip" maxlength="200" autocomplete="off"></label>
+      <label>예문 1 (영어)<input name="en1" maxlength="200" autocomplete="off"></label>
+      <label>예문 1 (한글)<input name="ko1" maxlength="200" autocomplete="off"></label>
+      <label>예문 2 (영어)<input name="en2" maxlength="200" autocomplete="off"></label>
+      <label>예문 2 (한글)<input name="ko2" maxlength="200" autocomplete="off"></label>
+      <div class="dialog-actions">
+        <button type="button" class="btn" id="pattern-cancel">취소</button>
+        <button type="submit" class="btn btn-primary">저장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 확인 창 -->
+  <dialog id="confirm-dialog">
+    <h2 id="confirm-title"></h2>
+    <p id="confirm-message"></p>
+    <div class="dialog-actions">
+      <button type="button" class="btn" id="confirm-cancel">취소</button>
+      <button type="button" class="btn btn-danger" id="confirm-ok">확인</button>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
